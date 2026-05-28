@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- viewport-fit=cover extends into the notch/home-bar area on iPhone -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>⛳ Golf Bets</title>
+
+<!-- iOS PWA: add to home screen = full-screen native-like app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golf Bets">
+<!-- Green golf-themed icon for iPhone home screen -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230a1a0a'/%3E%3Ctext y='125' x='90' text-anchor='middle' font-size='110'%3E%E2%9B%B3%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#0a1a0a">
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a1a0a;--surface:#111f11;--surface2:#182818;--border:#263826;
+  --gold:#c9a227;--gold2:#e8c04a;--green:#22c55e;--red:#ef4444;
+  --blue:#60a5fa;--text:#eef4ee;--muted:#7a9a7a;
+  --nav:68px;
+  /* iPhone safe areas: bottom = home indicator, top = notch/dynamic island */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+html{height:100%;-webkit-text-size-adjust:100%;}
+body{
+  height:100%;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:var(--bg);color:var(--text);
+  overflow-x:hidden;
+  /* Prevent iOS rubber-band scroll bounce on the body */
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent; /* removes grey flash on tap */
+}
+/* All tappable things: remove 300ms click delay on iOS */
+button,a,.btn,.tab,.seg-btn,.type-tab,.p-card{touch-action:manipulation;}
+
+#app{
+  max-width:480px;margin:0 auto;min-height:100vh;
+  /* Push content above the nav + iPhone home indicator */
+  padding-bottom:calc(var(--nav) + var(--safe-bot));
+  /* Push content below notch when in standalone PWA mode */
+  padding-top:var(--safe-top);
+}
+
+/* ── NAV ── */
+#nav{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;
+  /* Grow taller to fill the home-indicator space on iPhone X+ */
+  height:calc(var(--nav) + var(--safe-bot));
+  padding-bottom:var(--safe-bot);
+  background:var(--surface);
+  border-top:1px solid var(--border);display:flex;align-items:flex-start;z-index:100;
+}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;padding:10px 2px 6px;color:var(--muted);transition:color .15s;
+  font-size:10px;font-weight:600;letter-spacing:.02em;position:relative;}
+.tab.active{color:var(--gold);}
+.tab-icon{font-size:20px;line-height:1;}
+.notif-dot{position:absolute;top:7px;right:calc(50% - 14px);width:8px;height:8px;
+  background:var(--gold);border-radius:50%;display:none;}
+
+/* ── PAGES ── */
+.page{display:none;padding:16px;}
+.page.active{display:block;}
+.page-header{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:18px;padding-top:8px;}
+.page-title{font-size:21px;font-weight:800;letter-spacing:-.01em;}
+.balance-pill{background:var(--surface2);border:1.5px solid var(--gold);border-radius:20px;
+  padding:4px 13px;font-size:14px;font-weight:800;color:var(--gold);}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:16px;margin-bottom:12px;}
+
+/* ── BUTTONS ── */
+.btn{display:block;width:100%;padding:12px 18px;border-radius:10px;border:none;
+  font-size:14px;font-weight:700;cursor:pointer;transition:opacity .15s,transform .1s;text-align:center;}
+.btn:active{transform:scale(.97);}
+.btn-gold{background:var(--gold);color:#000;}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);}
+.btn-danger{background:#7f1d1d33;color:#fca5a5;border:1.5px solid #7f1d1d;}
+.btn-blue{background:#1e3a5f;color:var(--blue);border:1.5px solid #2a4a7f;}
+.btn-sm{width:auto;padding:6px 12px;font-size:12px;}
+.btn-disabled{opacity:.4;pointer-events:none;}
+.btn-xs{width:auto;padding:4px 10px;font-size:11px;border-radius:6px;}
+
+/* ── TYPE TABS ── */
+.type-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;
+  scrollbar-width:none;margin-bottom:14px;}
+.type-tabs::-webkit-scrollbar{display:none;}
+.type-tab{padding:7px 14px;border-radius:20px;border:1.5px solid var(--border);
+  background:var(--surface2);color:var(--muted);font-size:13px;font-weight:700;
+  cursor:pointer;white-space:nowrap;transition:all .15s;flex-shrink:0;}
+.type-tab.active{border-color:var(--gold);background:#2a1f00;color:var(--gold);}
+
+/* ── SEG BUTTONS ── */
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.seg-btn{flex:1;min-width:58px;padding:11px 6px;border-radius:10px;
+  border:1.5px solid var(--border);background:var(--surface2);
+  color:var(--muted);font-size:12px;font-weight:700;cursor:pointer;
+  text-align:center;line-height:1.5;transition:all .15s;}
+.seg-btn.selected{border-color:var(--gold);background:#2a1f00;color:var(--gold);}
+.seg-btn:active{transform:scale(.95);}
+
+/* ── ODDS ── */
+.odds{display:inline-block;padding:2px 7px;border-radius:4px;
+  font-size:12px;font-weight:800;font-family:monospace;}
+.pos{background:#14532d55;color:#4ade80;}
+.neg{background:#7f1d1d44;color:#fca5a5;}
+
+/* ── PLAYER ROW ── */
+.player-row{display:flex;align-items:center;gap:12px;padding:11px 0;
+  border-bottom:1px solid var(--border);}
+.player-row:last-child{border-bottom:none;}
+.avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:18px;flex-shrink:0;cursor:pointer;}
+.t-elite{background:#0d2e1a;color:#4ade80;}
+.t-good{background:#0d1e3a;color:#60a5fa;}
+.t-avg{background:#2d1e0d;color:#fbbf24;}
+.t-high{background:#2d0d0d;color:#f87171;}
+
+/* ── BADGE ── */
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;}
+.b-elite{background:#14532d;color:#4ade80;}
+.b-good{background:#1e3a5f;color:#60a5fa;}
+.b-avg{background:#713f12;color:#fbbf24;}
+.b-high{background:#7f1d1d;color:#f87171;}
+
+/* ── INPUTS ── */
+input[type=text],input[type=number]{
+  background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;
+  padding:10px 13px;color:var(--text);font-size:16px;width:100%;outline:none;
+  -webkit-appearance:none;}
+input:focus{border-color:var(--gold);}
+label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted);display:block;margin-bottom:5px;}
+
+/* ── MISC ── */
+.divider{border:none;border-top:1px solid var(--border);margin:14px 0;}
+.section-lbl{font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--muted);margin-bottom:10px;}
+.stat-row{display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;font-size:14px;}
+.stat-lbl{color:var(--muted);}
+.stat-val{font-weight:800;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.empty{text-align:center;padding:48px 20px;color:var(--muted);}
+.empty-icon{font-size:44px;margin-bottom:12px;}
+.empty-txt{font-size:15px;line-height:1.5;}
+.slip-item{display:flex;align-items:center;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--border);}
+.slip-item:last-child{border-bottom:none;}
+.tournament-title{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px;}
+
+/* ── INPUTS: font-size MUST be 16px on iOS or Safari auto-zooms on focus ── */
+input[type=text],input[type=number]{font-size:16px !important;}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:calc(var(--nav) + var(--safe-bot) + 18px);left:50%;
+  transform:translateX(-50%) translateY(20px);background:var(--surface2);
+  border:1.5px solid var(--border);border-radius:12px;padding:10px 20px;
+  font-size:14px;font-weight:700;z-index:200;opacity:0;transition:all .3s;
+  white-space:nowrap;pointer-events:none;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.win{border-color:var(--green);color:var(--green);}
+#toast.loss{border-color:var(--red);color:#fca5a5;}
+#toast.info{border-color:var(--gold);color:var(--gold);}
+
+/* ── BET RESULT COLORS ── */
+.r-win{color:var(--green);}
+.r-loss{color:#fca5a5;}
+.r-pending{color:var(--muted);}
+.border-win{border-color:#14532d !important;}
+.border-loss{border-color:#7f1d1d !important;}
+
+/* ── PLAYER SELECT CARD ── */
+.p-card{cursor:pointer;padding:11px 13px;border-radius:11px;
+  border:1.5px solid var(--border);background:var(--surface2);
+  display:flex;align-items:center;gap:10px;transition:all .15s;margin-bottom:8px;}
+.p-card.sel1{border-color:var(--gold);background:#2a1f00;}
+.p-card.sel2{border-color:var(--blue);background:#0d1e3a;}
+.p-card:active{transform:scale(.98);}
+
+/* ── WHO ARE YOU MODAL ── */
+#name-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:400;
+  display:flex;align-items:flex-end;justify-content:center;
+  padding-bottom:var(--safe-bot);
+}
+#name-sheet{
+  background:var(--surface);border-radius:22px 22px 0 0;
+  border-top:1px solid var(--border);
+  padding:20px 20px calc(24px + var(--safe-bot));
+  width:100%;max-width:480px;
+}
+.name-row{
+  display:flex;align-items:center;gap:12px;padding:13px;
+  border-radius:12px;border:1.5px solid var(--border);
+  background:var(--surface2);margin-bottom:10px;cursor:pointer;
+  touch-action:manipulation;transition:border-color .15s;
+}
+.name-row:active{border-color:var(--gold);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="page active" id="page-bet">
+    <div class="page-header">
+      <div>
+        <div class="tournament-title" id="tourney-header">Golf Tournament</div>
+        <div class="page-title">💰 Place Bet</div>
+      </div>
+      <div class="balance-pill" id="bal-bet">$1,000</div>
+    </div>
+    <div id="bet-content"></div>
+  </div>
+
+  <div class="page" id="page-parlay">
+    <div class="page-header">
+      <div class="page-title">🎰 Parlay Slip</div>
+      <div class="balance-pill" id="bal-parlay">$1,000</div>
+    </div>
+    <div id="parlay-content"></div>
+  </div>
+
+  <div class="page" id="page-mybets">
+    <div class="page-header">
+      <div class="page-title">📋 My Bets</div>
+    </div>
+    <div id="mybets-content"></div>
+  </div>
+
+  <div class="page" id="page-scores">
+    <div class="page-header">
+      <div class="page-title">📊 Scores</div>
+    </div>
+    <div id="scores-content"></div>
+  </div>
+
+  <div class="page" id="page-players">
+    <div class="page-header">
+      <div class="page-title">🏌️ Players</div>
+    </div>
+    <div id="players-content"></div>
+  </div>
+
+  <nav id="nav">
+    <div class="tab active" id="tab-bet" onclick="go('bet')">
+      <div class="tab-icon">💰</div>Bet
+    </div>
+    <div class="tab" id="tab-parlay" onclick="go('parlay')" style="position:relative">
+      <div class="tab-icon">🎰</div>Parlay
+      <div class="notif-dot" id="parlay-dot"></div>
+    </div>
+    <div class="tab" id="tab-mybets" onclick="go('mybets')">
+      <div class="tab-icon">📋</div>My Bets
+    </div>
+    <div class="tab" id="tab-scores" onclick="go('scores')">
+      <div class="tab-icon">📊</div>Scores
+    </div>
+    <div class="tab" id="tab-players" onclick="go('players')">
+      <div class="tab-icon">🏌️</div>Players
+    </div>
+  </nav>
+</div>
+
+<!-- "Who are you?" sheet — shown on first launch -->
+<div id="name-modal" style="display:none;">
+  <div id="name-sheet">
+    <div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px;"></div>
+    <div style="font-size:22px;font-weight:800;margin-bottom:6px;">Who are you? 🏌️</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:18px;">Pick your name so your bets are saved under the right account.</p>
+    <div id="name-list"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DEFAULTS & STATE
+// ═══════════════════════════════════════════════════════════
+const PAR = 72;
+const AVATARS = ['🏌️','⛳','🦅','🎯','🏋️','⚡','🔥','🌊','🦁','🎪'];
+
+const DEFAULT_STATE = {
+  tournament: 'Golf Tournament 2026',
+  players: [
+    // ouLine is the custom O/U for this specific round — overrides PAR+HCP formula
+    {id:1,name:'Sasha',  handicap:1,  avatar:'🦅', ouLine:72.5},
+    {id:2,name:'Katie',  handicap:20, avatar:'🏌️', ouLine:93.5},
+    {id:3,name:'Michael',handicap:20, avatar:'⛳', ouLine:95.5},
+    {id:4,name:'Zeshan', handicap:14, avatar:'🎯', ouLine:88.5},
+    {id:5,name:'Colton', handicap:18, avatar:'⚡', ouLine:94.5},
+  ],
+  balance: 1000,
+  bets: [],
+  parlaySlip: [],
+  scores: {},
+  bettorName: null,   // set on first launch — whose phone is this?
+  sheetdbUrl: '',     // optional Google Sheets integration via SheetDB
+};
+
+let S = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('golfbets_v4');
+    if (raw) S = {...DEFAULT_STATE, ...JSON.parse(raw)};
+  } catch(e){}
+}
+
+function save() {
+  try { localStorage.setItem('golfbets_v4', JSON.stringify(S)); } catch(e){}
+}
+
+// ═══════════════════════════════════════════════════════════
+// ODDS ENGINE
+// ═══════════════════════════════════════════════════════════
+function tier(hcp) {
+  if (hcp <= 5) return 'elite';
+  if (hcp <= 12) return 'good';
+  if (hcp <= 20) return 'avg';
+  return 'high';
+}
+function tierLabel(hcp) {
+  return {elite:'Elite',good:'Mid',avg:'High HCP',high:'Casual'}[tier(hcp)];
+}
+function tierCls(hcp) { return `t-${tier(hcp)}`; }
+function badgeCls(hcp) { return `badge b-${tier(hcp)}`; }
+
+function toDecimal(american) {
+  return american >= 0 ? (american/100)+1 : (100/Math.abs(american))+1;
+}
+function toAmerican(decimal) {
+  if (decimal >= 2) return Math.round((decimal-1)*100);
+  return Math.round(-100/(decimal-1));
+}
+function fmtOdds(n) { return n >= 0 ? `+${n}` : `${n}`; }
+function oddsCls(n) { return n >= 0 ? 'pos' : 'neg'; }
+
+// Score O/U: use player's custom line if set, else PAR + HCP + 0.5
+function ouLine(p) { return p.ouLine !== undefined ? p.ouLine : (PAR + p.handicap + 0.5); }
+function ouOdds(p) {
+  // If the player's predicted score is notably above PAR+HCP they're more inconsistent
+  // — skew the over slightly more likely (players who blow up tend to blow up)
+  const expected = PAR + p.handicap + 0.5;
+  const line = ouLine(p);
+  const gap = line - expected; // how much worse than HCP they're expected to play
+  // Bigger positive gap = more inconsistency = over slightly more likely
+  const overAdj = Math.round(Math.min(gap * 3, 20)); // max 20 points of adjustment
+  const m = {elite:{over:-115,under:-105},good:{over:-110,under:-110},
+              avg:{over:-105,under:-115},high:{over:-100,under:-120}};
+  const base = m[tier(p.handicap)];
+  return { over: base.over + overAdj, under: base.under - overAdj };
+}
+
+// Birdies 1-5 (N or more birdies in the round)
+function birdieOdds(p) {
+  const m = {
+    elite:[-180,+110,+280,+600,+1400],
+    good: [+130,+340,+750,+1700,+3800],
+    avg:  [+320,+800,+1900,+4200,+9500],
+    high: [+650,+1600,+4200,+9999,+19999],
+  };
+  return m[tier(p.handicap)]; // index 0 = 1+ birdie
+}
+
+// Bogeys 1-4 (N or more bogeys)
+function bogeyOdds(p) {
+  const m = {
+    elite:[+140,+420,+1100,+2800],
+    good: [-105,+190,+550,+1500],
+    avg:  [-260,-110,+220,+650],
+    high: [-480,-210,-100,+260],
+  };
+  return m[tier(p.handicap)];
+}
+
+// Triple bogeys or worse 1-3
+function tripleOdds(p) {
+  const m = {
+    elite:[+380,+950,+2600],
+    good: [+200,+550,+1500],
+    avg:  [+110,+280,+750],
+    high: [-105,+200,+550],
+  };
+  return m[tier(p.handicap)];
+}
+
+// H2H straight up — blend projected score gap + handicap gap for better accuracy
+// Projected score is the best signal; handicap is a secondary check
+function h2hOdds(p1, p2) {
+  const proj1 = ouLine(p1);
+  const proj2 = ouLine(p2);
+  const projDiff = Math.abs(proj1 - proj2);
+  const hcpDiff  = Math.abs(p1.handicap - p2.handicap);
+  // Weight projected score 65%, handicap 35%
+  const effectiveDiff = (projDiff * 0.65) + (hcpDiff * 0.35);
+  if (effectiveDiff < 0.4) return {p1:-110, p2:-110};
+  const p1better = proj1 < proj2; // lower score = better in golf
+  const favOdds = -(100 + Math.min(Math.round(effectiveDiff * 24), 380));
+  const dogOdds = Math.round(Math.abs(favOdds) * 0.82);
+  return p1better ? {p1:favOdds,p2:dogOdds} : {p1:dogOdds,p2:favOdds};
+}
+
+// H2H with handicap adjustment (near-even)
+function h2hHcpOdds() { return {p1:-110, p2:-110}; }
+
+// ── WORST SCORE ("Drop") bet ──
+// Bet on which player will have the highest (worst) score — their round gets dropped.
+// Probability model: softmax over projected scores. Higher proj = more likely to be worst.
+function worstScoreOdds() {
+  const projs = S.players.map(p => ouLine(p));
+  const avg = projs.reduce((a,b)=>a+b,0) / projs.length;
+  const weights = projs.map(proj => Math.exp((proj - avg) / 6));
+  const total = weights.reduce((a,b)=>a+b,0);
+  const rawProbs = weights.map(w => w/total);
+  // 8% vig baked in
+  return S.players.map((p,i) => {
+    const impl = rawProbs[i] / 0.92;
+    const dec  = 1 / Math.max(impl, 0.001);
+    return { playerId: p.id, odds: Math.min(Math.round(toAmerican(dec)), 9999) };
+  });
+}
+
+// ── CUSTOM O/U LINE — adjustable ±10 shots ──
+// Uses a normal distribution model to compute odds at any line offset from the base.
+// Each shot further from centre = exponentially harder/easier bet.
+function playerSigma(handicap) {
+  // How many strokes of variance a player typically has round-to-round
+  if (handicap <= 5)  return 3;  // Elite: very consistent
+  if (handicap <= 12) return 4;  // Mid: moderate
+  return 5;                       // High HCP / casual: wide variance
+}
+
+// Rational approximation to the normal CDF (error < 7.5e-8)
+function normalCDF(z) {
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.sqrt(2);
+  const t = 1/(1+0.3275911*x);
+  const p = t*(0.254829592+t*(-0.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))));
+  return 0.5*(1 + sign*(1 - p*Math.exp(-x*x)));
+}
+
+// Returns {over, under} American odds for a line shifted `shift` shots from the base.
+// shift = -5 means the line is 5 shots LOWER (harder to go under → bigger payout).
+// shift = +5 means the line is 5 shots HIGHER  (easier to go under → smaller payout).
+function adjustedOUOdds(player, shift) {
+  const sigma  = playerSigma(player.handicap);
+  const pUnder = normalCDF(shift / sigma);
+  const pOver  = 1 - pUnder;
+  const vig    = 0.95;
+  function oddify(p) {
+    if (p < 0.004) return 9999;
+    if (p > 0.996) return -2000;
+    return Math.max(-2000, Math.min(9999, toAmerican(1/(p*vig))));
+  }
+  return { under: oddify(pUnder), over: oddify(pOver) };
+}
+
+function parlayOdds(legs) {
+  if (!legs.length) return 0;
+  return toAmerican(legs.reduce((a,l) => a * toDecimal(l.odds), 1));
+}
+
+function calcPayout(amount, american) {
+  return Math.round(amount * toDecimal(american) * 100) / 100;
+}
+function calcProfit(amount, american) {
+  return Math.round((calcPayout(amount, american) - amount) * 100) / 100;
+}
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+let curPage = 'bet';
+
+function go(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`page-${page}`).classList.add('active');
+  document.getElementById(`tab-${page}`).classList.add('active');
+  curPage = page;
+  renderPage(page);
+}
+
+function renderPage(page) {
+  updateBalanceDisplays();
+  if (page==='bet')     renderBet();
+  if (page==='parlay')  renderParlay();
+  if (page==='mybets')  renderMyBets();
+  if (page==='scores')  renderScores();
+  if (page==='players') renderPlayers();
+  syncParlayDot();
+}
+
+function updateBalanceDisplays() {
+  const b = `$${S.balance.toLocaleString()}`;
+  ['bal-bet','bal-parlay'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = b;
+  });
+  const th = document.getElementById('tourney-header');
+  if (th) th.textContent = S.tournament;
+}
+
+function syncParlayDot() {
+  const dot = document.getElementById('parlay-dot');
+  if (dot) dot.style.display = S.parlaySlip.length ? 'block' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════════
+let toastT;
+function toast(msg, type='info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { el.className = ''; }, 2800);
+}
+
+// ═══════════════════════════════════════════════════════════
+// BET PAGE STATE
+// ═══════════════════════════════════════════════════════════
+let betType = 'ou';
+let selP1 = null; // player id
+let selP2 = null; // player id (H2H only)
+let selPick = null;
+let betAmt = '';
+let lineShift = 0; // ±shots from the base O/U line (only for 'ou' type)
+
+function resetBetForm() { selPick = null; betAmt = ''; lineShift = 0; }
+
+// ═══════════════════════════════════════════════════════════
+// BET PAGE RENDER
+// ═══════════════════════════════════════════════════════════
+function renderBet() {
+  const types = [
+    {id:'ou',    label:'O/U Score'},
+    {id:'birdies',label:'Birdies'},
+    {id:'bogeys', label:'Bogeys'},
+    {id:'triples',label:'Triples'},
+    {id:'drop',   label:'🏳️ Drop'},
+    {id:'h2h',    label:'H2H'},
+    {id:'h2hhcp', label:'H2H+HCP'},
+  ];
+  const isH2H  = betType==='h2h' || betType==='h2hhcp';
+  const isDrop  = betType==='drop';
+
+  let h = `<div class="type-tabs">`;
+  types.forEach(t => {
+    h += `<div class="type-tab${betType===t.id?' active':''}" onclick="setBetType('${t.id}')">${t.label}</div>`;
+  });
+  h += `</div>`;
+
+  if (isDrop) {
+    // Drop bet: show all 5 players with their "worst score" odds — no pre-selection needed
+    h += renderDropOptions();
+    document.getElementById('bet-content').innerHTML = h;
+    return;
+  }
+
+  // Player selection
+  h += `<div class="section-lbl">${isH2H ? 'Select Two Players' : 'Select Player'}</div>`;
+  S.players.forEach(p => {
+    const s1 = selP1===p.id, s2 = selP2===p.id;
+    const cls = s1 ? 'sel1' : s2 ? 'sel2' : '';
+    const tag = s1 ? ' <span style="color:var(--gold)">①</span>' : s2 ? ' <span style="color:var(--blue)">②</span>' : '';
+    const previewOdds = renderOddsPreview(p);
+    h += `<div class="p-card ${cls}" onclick="${isH2H?'pickH2H':'pickP'}(${p.id})">
+      <div class="avatar ${tierCls(p.handicap)}">${p.avatar}</div>
+      <div style="flex:1">
+        <div style="font-weight:800;font-size:15px;">${p.name}${tag}</div>
+        <div style="font-size:12px;color:var(--muted)">HCP ${p.handicap} · Proj. ${ouLine(p)}</div>
+      </div>
+      ${previewOdds}
+    </div>`;
+  });
+
+  // Bet options
+  if (!isH2H && selP1) h += renderSingleOptions();
+  if (isH2H && selP1 && selP2) h += renderH2HOptions();
+
+  document.getElementById('bet-content').innerHTML = h;
+}
+
+function renderOddsPreview(p) {
+  if (betType==='ou') return `<div style="font-size:11px;color:var(--muted)">O/U ${ouLine(p)}</div>`;
+  return '';
+}
+
+function renderSingleOptions() {
+  const p = S.players.find(x => x.id===selP1);
+  let h = `<div class="card" style="margin-top:4px;">`;
+
+  if (betType==='ou') {
+    const baseLine = ouLine(p);
+    const adjLine  = baseLine + lineShift;
+    // Use adjusted odds model when the line has been moved; base odds at shift=0
+    const {over, under} = lineShift === 0 ? ouOdds(p) : adjustedOUOdds(p, lineShift);
+    const shiftLabel = lineShift === 0 ? 'Base line' :
+                       lineShift < 0  ? `${lineShift} shots (aggressive 🔥)` :
+                                        `+${lineShift} shots (conservative)`;
+    h += `<div class="section-lbl">Adjust Line · <span style="color:var(--gold)">${shiftLabel}</span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+      <button class="btn btn-outline btn-sm" onclick="adjShift(-5)" style="flex:0 0 auto;padding:8px 12px;">-5</button>
+      <button class="btn btn-outline btn-sm" onclick="adjShift(-1)" style="flex:0 0 auto;padding:8px 12px;">-1</button>
+      <div style="flex:1;text-align:center;">
+        <div style="font-size:26px;font-weight:800;color:${lineShift<0?'var(--gold)':lineShift>0?'var(--muted)':'var(--text)'};">${adjLine}</div>
+        <div style="font-size:11px;color:var(--muted);">base: ${baseLine}</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="adjShift(+1)" style="flex:0 0 auto;padding:8px 12px;">+1</button>
+      <button class="btn btn-outline btn-sm" onclick="adjShift(+5)" style="flex:0 0 auto;padding:8px 12px;">+5</button>
+    </div>
+    <div class="seg">
+      <div class="seg-btn${selPick==='over'?' selected':''}" onclick="pick('over')">
+        Over ${adjLine}<br><span class="odds ${oddsCls(over)}">${fmtOdds(over)}</span>
+      </div>
+      <div class="seg-btn${selPick==='under'?' selected':''}" onclick="pick('under')">
+        Under ${adjLine}<br><span class="odds ${oddsCls(under)}">${fmtOdds(under)}</span>
+      </div>
+    </div>`;
+  }
+
+  if (betType==='birdies') {
+    const odds = birdieOdds(p);
+    h += `<div class="section-lbl">Birdies in the Round (N or more)</div><div class="seg">`;
+    for (let i=0;i<5;i++) h += segBtn(i+1, odds[i], `${i+1}+`);
+    h += `</div>`;
+  }
+
+  if (betType==='bogeys') {
+    const odds = bogeyOdds(p);
+    h += `<div class="section-lbl">Bogeys in the Round (N or more)</div><div class="seg">`;
+    for (let i=0;i<4;i++) h += segBtn(i+1, odds[i], `${i+1}+`);
+    h += `</div>`;
+  }
+
+  if (betType==='triples') {
+    const odds = tripleOdds(p);
+    h += `<div class="section-lbl">Triple Bogeys or Worse (N or more)</div><div class="seg">`;
+    for (let i=0;i<3;i++) h += segBtn(i+1, odds[i], `${i+1}+`);
+    h += `</div>`;
+  }
+
+  if (selPick !== null) h += renderAmountSection();
+  h += `</div>`;
+  return h;
+}
+
+function segBtn(val, odds, label) {
+  return `<div class="seg-btn${selPick===val?' selected':''}" onclick="pick(${val})" style="min-width:54px;">
+    ${label}<br><span class="odds ${oddsCls(odds)}">${fmtOdds(odds)}</span>
+  </div>`;
+}
+
+// ── Drop bet: all 5 players shown at once, pick one ──
+function renderDropOptions() {
+  const wsOdds = worstScoreOdds(); // [{playerId, odds}]
+  let h = `<div class="card" style="margin-top:4px;">
+    <div class="section-lbl">🏳️ Worst Score — Doesn't Count</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">Top 4 scores count. Bet on who gets dropped — whoever shoots the highest total.</p>`;
+
+  wsOdds.forEach(({playerId, odds}) => {
+    const p = S.players.find(x=>x.id===playerId);
+    const sel = selP1 === playerId;
+    h += `<div class="p-card${sel?' sel1':''}" onclick="pickP(${playerId})" style="margin-bottom:8px;">
+      <div class="avatar ${tierCls(p.handicap)}">${p.avatar}</div>
+      <div style="flex:1">
+        <div style="font-weight:800;font-size:15px;">${p.name}</div>
+        <div style="font-size:12px;color:var(--muted)">Proj. ${ouLine(p)} · HCP ${p.handicap}</div>
+      </div>
+      <span class="odds ${oddsCls(odds)}" style="font-size:15px;">${fmtOdds(odds)}</span>
+    </div>`;
+  });
+
+  if (selP1 && selPick === 'drop') h += renderAmountSection();
+  h += `</div>`;
+  return h;
+}
+
+function adjShift(delta) {
+  lineShift = Math.max(-10, Math.min(10, lineShift + delta));
+  selPick = null; betAmt = '';
+  renderBet();
+}
+
+function renderH2HOptions() {
+  const p1 = S.players.find(x=>x.id===selP1);
+  const p2 = S.players.find(x=>x.id===selP2);
+  const isHcp = betType==='h2hhcp';
+  const odds = isHcp ? h2hHcpOdds() : h2hOdds(p1,p2);
+
+  let h = `<div class="card" style="margin-top:4px;">`;
+  h += `<div class="section-lbl">${isHcp?'Handicapped ':''}Head to Head</div>`;
+
+  const proj1 = ouLine(p1), proj2 = ouLine(p2);
+  const projFavName = proj1 < proj2 ? p1.name : proj2 < proj1 ? p2.name : null;
+  if (isHcp) {
+    const diff = Math.abs(p1.handicap-p2.handicap);
+    const worse = p1.handicap>p2.handicap ? p1 : p2;
+    h += `<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
+      Proj. scores: ${p1.name} ${proj1} · ${p2.name} ${proj2}
+      ${diff>0 ? `· ${worse.name} gets ${diff} stroke${diff>1?'s':''} advantage` : ''}
+    </div>`;
+  } else {
+    h += `<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
+      Proj. scores: ${p1.name} ${proj1} · ${p2.name} ${proj2}
+      ${projFavName ? `· ${projFavName} favored` : '· Pick \'em'}
+    </div>`;
+  }
+
+  h += `<div class="seg">
+    <div class="seg-btn${selPick==='p1'?' selected':''}" onclick="pick('p1')" style="min-width:80px;">
+      ${p1.avatar} ${p1.name}<br><span class="odds ${oddsCls(odds.p1)}">${fmtOdds(odds.p1)}</span>
+    </div>
+    <div class="seg-btn${selPick==='p2'?' selected':''}" onclick="pick('p2')" style="min-width:80px;">
+      ${p2.avatar} ${p2.name}<br><span class="odds ${oddsCls(odds.p2)}">${fmtOdds(odds.p2)}</span>
+    </div>
+  </div>`;
+
+  if (selPick !== null) h += renderAmountSection();
+  h += `</div>`;
+  return h;
+}
+
+function renderAmountSection() {
+  const o = currentOdds();
+  const amt = parseFloat(betAmt)||0;
+  const profit = amt>0 ? calcProfit(amt,o) : 0;
+  const payout = amt>0 ? calcPayout(amt,o) : 0;
+
+  let h = `<hr class="divider">
+  <div class="section-lbl">Bet Amount</div>
+  <input type="number" inputmode="decimal" placeholder="Enter amount ($)" value="${betAmt}"
+    oninput="setAmt(this.value)" style="margin-bottom:12px;">
+  <div class="seg">`;
+  [10,25,50,100,200].forEach(v => {
+    h += `<div class="seg-btn" onclick="setAmt(${v})" style="min-width:44px;padding:8px 4px;font-size:13px;">${v}</div>`;
+  });
+  h += `</div>`;
+
+  if (amt > 0) {
+    h += `<div class="stat-row"><span class="stat-lbl">Odds</span>
+      <span class="stat-val"><span class="odds ${oddsCls(o)}">${fmtOdds(o)}</span></span></div>
+    <div class="stat-row"><span class="stat-lbl">To Win</span>
+      <span class="stat-val r-win">+$${profit.toFixed(2)}</span></div>
+    <div class="stat-row"><span class="stat-lbl">Total Payout</span>
+      <span class="stat-val">$${payout.toFixed(2)}</span></div>`;
+  }
+
+  h += `<div style="display:flex;gap:8px;margin-top:14px;">
+    <button class="btn btn-outline btn-sm" style="flex:1;padding:11px 8px;" onclick="addToParlay()">+ Parlay</button>
+    <button class="btn btn-gold" style="flex:2;" onclick="placeBet()">Place Bet</button>
+  </div>`;
+
+  return h;
+}
+
+function currentOdds() {
+  if (!selP1) return 0;
+  const p1 = S.players.find(x=>x.id===selP1);
+  const p2 = selP2 ? S.players.find(x=>x.id===selP2) : null;
+  switch(betType) {
+    case 'ou': {
+      const {over,under} = lineShift===0 ? ouOdds(p1) : adjustedOUOdds(p1, lineShift);
+      return selPick==='over' ? over : under;
+    }
+    case 'birdies': return birdieOdds(p1)[selPick-1];
+    case 'bogeys':  return bogeyOdds(p1)[selPick-1];
+    case 'triples': return tripleOdds(p1)[selPick-1];
+    case 'drop':    return worstScoreOdds().find(x=>x.playerId===selP1)?.odds ?? 0;
+    case 'h2h':     {const o=h2hOdds(p1,p2); return selPick==='p1'?o.p1:o.p2;}
+    case 'h2hhcp':  {const o=h2hHcpOdds(); return selPick==='p1'?o.p1:o.p2;}
+  }
+  return 0;
+}
+
+function betLabel() {
+  const p1 = S.players.find(x=>x.id===selP1);
+  const p2 = selP2 ? S.players.find(x=>x.id===selP2) : null;
+  const adjLine = ouLine(p1) + lineShift;
+  switch(betType) {
+    case 'ou':     return `${p1.name} score ${selPick==='over'?'Over':'Under'} ${adjLine}${lineShift!==0?' 🔥':''}`;
+    case 'birdies':return `${p1.name} — ${selPick}+ Birdies`;
+    case 'bogeys': return `${p1.name} — ${selPick}+ Bogeys`;
+    case 'triples':return `${p1.name} — ${selPick}+ Triples`;
+    case 'drop':   return `${p1.name} has worst score (drop)`;
+    case 'h2h':    return `${selPick==='p1'?p1.name:p2.name} beats ${selPick==='p1'?p2.name:p1.name} (straight up)`;
+    case 'h2hhcp': return `${selPick==='p1'?p1.name:p2.name} beats ${selPick==='p1'?p2.name:p1.name} (handicapped)`;
+  }
+  return '';
+}
+
+// ── Event handlers ──
+function setBetType(t) {
+  betType=t; selP1=null; selP2=null; selPick=null; betAmt=''; lineShift=0;
+  renderBet();
+}
+function pickP(id) {
+  selP1=id; betAmt=''; lineShift=0;
+  selPick = betType==='drop' ? 'drop' : null;
+  renderBet();
+}
+function pickH2H(id) {
+  if (!selP1) { selP1=id; }
+  else if (!selP2 && id!==selP1) { selP2=id; }
+  else if (id===selP1) { selP1=selP2||null; selP2=null; }
+  else if (id===selP2) { selP2=null; }
+  else { selP2=id; }
+  selPick=null; betAmt='';
+  renderBet();
+}
+function pick(v) { selPick=v; betAmt=''; renderBet(); }
+function setAmt(v) { betAmt=String(v); renderBet(); }
+
+function placeBet() {
+  if (!S.bettorName) { showNamePicker(); return; }
+  const amt = parseFloat(betAmt);
+  if (!amt||amt<=0) { toast('Enter an amount','info'); return; }
+  if (amt>S.balance) { toast('Not enough balance!','loss'); return; }
+  const o = currentOdds();
+  const bet = {
+    id: Date.now()+Math.random(),
+    type:betType, label:betLabel(),
+    playerId:selP1, player2Id:selP2, pick:selPick,
+    // Store the exact line used so settlement is deterministic
+    customLine: betType==='ou' ? ouLine(S.players.find(x=>x.id===selP1)) + lineShift : undefined,
+    odds:o, amount:amt,
+    payout:calcPayout(amt,o), profit:calcProfit(amt,o),
+    settled:false, result:null,
+    placedAt:new Date().toLocaleTimeString(),
+    isParlay:false,
+  };
+  S.bets.push(bet);
+  S.balance -= amt;
+  save();
+  postBetToSheet(bet); // async, non-blocking
+  toast(`Bet placed! To win +$${calcProfit(amt,o).toFixed(0)}`,'win');
+  selPick=null; betAmt='';
+  renderBet(); updateBalanceDisplays();
+}
+
+function addToParlay() {
+  const o = currentOdds();
+  const lbl = betLabel();
+  if (S.parlaySlip.find(x=>x.label===lbl)) { toast('Already in parlay slip','info'); return; }
+  S.parlaySlip.push({
+    id:Date.now()+Math.random(),
+    label:lbl, odds:o, type:betType,
+    playerId:selP1, player2Id:selP2, pick:selPick,
+  });
+  save(); syncParlayDot();
+  toast(`Added to parlay (${S.parlaySlip.length} leg${S.parlaySlip.length>1?'s':''})`,'info');
+  selPick=null; betAmt='';
+  renderBet();
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARLAY PAGE
+// ═══════════════════════════════════════════════════════════
+let parlayAmt = '';
+
+function renderParlay() {
+  const slip = S.parlaySlip;
+  const pOdds = slip.length>=2 ? parlayOdds(slip) : null;
+  const amt = parseFloat(parlayAmt)||0;
+
+  let h = '';
+
+  if (!slip.length) {
+    h = `<div class="empty">
+      <div class="empty-icon">🎰</div>
+      <div class="empty-txt">No picks yet.<br>Head to Bet and tap <strong>+ Parlay</strong>.</div>
+    </div>`;
+  } else {
+    h += `<div class="card">
+      <div class="section-lbl">${slip.length}-Leg Parlay Slip</div>`;
+    slip.forEach((leg,i) => {
+      h += `<div class="slip-item">
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:700;">${leg.label}</div>
+          <span class="odds ${oddsCls(leg.odds)}">${fmtOdds(leg.odds)}</span>
+        </div>
+        <button class="btn btn-xs btn-danger" onclick="removeLeg(${i})">✕</button>
+      </div>`;
+    });
+
+    if (pOdds !== null) {
+      h += `<hr class="divider">
+        <div class="stat-row">
+          <span class="stat-lbl">Combined Odds</span>
+          <span class="stat-val"><span class="odds ${oddsCls(pOdds)}" style="font-size:15px;">${fmtOdds(pOdds)}</span></span>
+        </div>`;
+    } else {
+      h += `<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px 0;">Add at least 2 legs to see combined odds</div>`;
+    }
+    h += `</div>`;
+
+    if (pOdds !== null) {
+      const profit = amt>0 ? calcProfit(amt,pOdds) : 0;
+      const payout = amt>0 ? calcPayout(amt,pOdds) : 0;
+      h += `<div class="card">
+        <div class="section-lbl">Parlay Wager</div>
+        <input type="number" inputmode="decimal" placeholder="Enter amount ($)" value="${parlayAmt}"
+          oninput="setParlayAmt(this.value)" style="margin-bottom:12px;">
+        <div class="seg">`;
+      [10,25,50,100,200].forEach(v => {
+        h += `<div class="seg-btn" onclick="setParlayAmt(${v})" style="min-width:44px;padding:8px 4px;font-size:13px;">${v}</div>`;
+      });
+      h += `</div>`;
+      if (amt>0) {
+        h += `<div class="stat-row"><span class="stat-lbl">To Win</span>
+          <span class="stat-val r-win">+$${profit.toFixed(2)}</span></div>
+          <div class="stat-row"><span class="stat-lbl">Total Payout</span>
+          <span class="stat-val">$${payout.toFixed(2)}</span></div>`;
+      }
+      h += `<button class="btn btn-gold" style="margin-top:14px;" onclick="placeParlay()">
+        Place ${slip.length}-Leg Parlay
+      </button></div>`;
+    }
+
+    h += `<button class="btn btn-outline" onclick="clearSlip()" style="margin-top:4px;">Clear Slip</button>`;
+  }
+
+  document.getElementById('parlay-content').innerHTML = h;
+}
+
+function removeLeg(i) {
+  S.parlaySlip.splice(i,1); save(); syncParlayDot(); renderParlay();
+}
+function clearSlip() {
+  S.parlaySlip=[]; parlayAmt=''; save(); syncParlayDot(); renderParlay();
+}
+function setParlayAmt(v) { parlayAmt=String(v); renderParlay(); }
+
+function placeParlay() {
+  if (!S.bettorName) { showNamePicker(); return; }
+  const amt = parseFloat(parlayAmt);
+  if (!amt||amt<=0) { toast('Enter an amount','info'); return; }
+  if (amt>S.balance) { toast('Not enough balance!','loss'); return; }
+  if (S.parlaySlip.length<2) { toast('Need at least 2 legs','info'); return; }
+  const o = parlayOdds(S.parlaySlip);
+  const bet = {
+    id:Date.now()+Math.random(),
+    type:'parlay', label:`${S.parlaySlip.length}-Leg Parlay (${S.parlaySlip.map(l=>l.label).join(' + ')})`,
+    legs:S.parlaySlip.map(l=>({label:l.label,odds:l.odds,type:l.type,
+      playerId:l.playerId,player2Id:l.player2Id,pick:l.pick})),
+    odds:o, amount:amt,
+    payout:calcPayout(amt,o), profit:calcProfit(amt,o),
+    settled:false, result:null,
+    placedAt:new Date().toLocaleTimeString(),
+    isParlay:true,
+  };
+  S.bets.push(bet);
+  S.balance -= amt;
+  S.parlaySlip=[]; parlayAmt='';
+  save(); syncParlayDot();
+  postBetToSheet(bet); // async, non-blocking
+  toast(`Parlay placed! To win +$${calcProfit(amt,o).toFixed(0)}`,'win');
+  renderParlay(); updateBalanceDisplays();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MY BETS PAGE
+// ═══════════════════════════════════════════════════════════
+function renderMyBets() {
+  const bets = S.bets;
+  if (!bets.length) {
+    document.getElementById('mybets-content').innerHTML =
+      `<div class="empty"><div class="empty-icon">📋</div><div class="empty-txt">No bets yet.<br>Head to Bet to get started.</div></div>`;
+    return;
+  }
+
+  const pending = bets.filter(b=>!b.settled);
+  const settled = bets.filter(b=>b.settled);
+  const wins = settled.filter(b=>b.result==='win');
+  const losses = settled.filter(b=>b.result==='loss');
+  const totalWon = wins.reduce((s,b)=>s+b.profit,0);
+  const totalLost = losses.reduce((s,b)=>s+b.amount,0);
+  const net = totalWon-totalLost;
+
+  let h = '';
+
+  if (settled.length) {
+    h += `<div class="card">
+      <div class="section-lbl">Record</div>
+      <div class="stat-row">
+        <span class="stat-lbl">Record</span>
+        <span class="stat-val">${wins.length}W – ${losses.length}L</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-lbl">Won</span>
+        <span class="stat-val r-win">+$${totalWon.toFixed(2)}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-lbl">Lost</span>
+        <span class="stat-val r-loss">-$${totalLost.toFixed(2)}</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-lbl">Net P/L</span>
+        <span class="stat-val" style="color:${net>=0?'var(--green)':'#fca5a5'}">
+          ${net>=0?'+':''}$${net.toFixed(2)}
+        </span>
+      </div>
+    </div>`;
+  }
+
+  if (pending.length) {
+    h += `<div class="section-lbl" style="margin-top:4px;">Pending (${pending.length})</div>`;
+    pending.forEach(b => { h += betCard(b); });
+  }
+
+  if (settled.length) {
+    h += `<div class="section-lbl" style="margin-top:8px;">Settled (${settled.length})</div>`;
+    [...settled].reverse().forEach(b => { h += betCard(b); });
+  }
+
+  // All Bets section (from Google Sheet)
+  if (S.sheetdbUrl) {
+    h += `<hr class="divider" style="margin-top:16px;">
+    <div class="section-lbl">Everyone's Bets (Google Sheet)</div>
+    <button class="btn btn-blue" id="all-bets-btn" onclick="showAllBets()" style="margin-bottom:10px;">📊 Load All Bets</button>
+    <div id="all-bets-container"></div>`;
+  }
+
+  document.getElementById('mybets-content').innerHTML = h;
+}
+
+function betCard(b) {
+  const icon = b.settled ? (b.result==='win'?'✅':'❌') : '⏳';
+  const bdr = b.settled ? (b.result==='win'?'border-win':'border-loss') : '';
+  let h = `<div class="card ${bdr}" style="margin-bottom:10px;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;">
+      <div style="flex:1;padding-right:8px;">
+        <div style="font-size:14px;font-weight:800;">${icon} ${b.label}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${b.placedAt}</div>
+      </div>
+      <span class="odds ${oddsCls(b.odds)}">${fmtOdds(b.odds)}</span>
+    </div>`;
+
+  if (b.isParlay && b.legs) {
+    h += `<div style="font-size:12px;color:var(--muted);border-left:2px solid var(--border);padding-left:8px;margin-bottom:8px;">`;
+    b.legs.forEach(l => {
+      h += `<div style="padding:2px 0;">↳ ${l.label} <span class="odds ${oddsCls(l.odds)}" style="font-size:10px;">${fmtOdds(l.odds)}</span></div>`;
+    });
+    h += `</div>`;
+  }
+
+  const resultStr = b.settled
+    ? (b.result==='win' ? `<span class="r-win">+$${b.profit.toFixed(2)}</span>` : `<span class="r-loss">-$${b.amount.toFixed(2)}</span>`)
+    : `<span class="r-pending">To win: +$${b.profit.toFixed(2)}</span>`;
+
+  h += `<div style="display:flex;justify-content:space-between;font-size:13px;">
+    <span style="color:var(--muted)">Wager: <strong style="color:var(--text)">$${b.amount.toFixed(2)}</strong></span>
+    ${resultStr}
+  </div></div>`;
+  return h;
+}
+
+// ═══════════════════════════════════════════════════════════
+// SCORES PAGE
+// ═══════════════════════════════════════════════════════════
+function renderScores() {
+  const allEntered = S.players.every(p => {
+    const s = S.scores[p.id];
+    return s && s.total != null;
+  });
+  const pendingCount = S.bets.filter(b=>!b.settled).length;
+
+  let h = `<p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+    Enter final round scores for each player, then tap Settle to resolve all bets.
+  </p>`;
+
+  S.players.forEach(p => {
+    const s = S.scores[p.id] || {};
+    h += `<div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:13px;">
+        <div class="avatar ${tierCls(p.handicap)}" style="pointer-events:none;">${p.avatar}</div>
+        <div>
+          <div style="font-weight:800;font-size:15px;">${p.name}</div>
+          <div style="font-size:12px;color:var(--muted)">HCP ${p.handicap} · Projected ${PAR+p.handicap}</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div><label>Total Score</label>
+          <input type="number" inputmode="numeric" placeholder="${PAR+p.handicap}" value="${s.total??''}"
+            onchange="setScore(${p.id},'total',this.value)"></div>
+        <div><label>Birdies</label>
+          <input type="number" inputmode="numeric" placeholder="0" value="${s.birdies??''}"
+            onchange="setScore(${p.id},'birdies',this.value)"></div>
+        <div><label>Bogeys</label>
+          <input type="number" inputmode="numeric" placeholder="0" value="${s.bogeys??''}"
+            onchange="setScore(${p.id},'bogeys',this.value)"></div>
+        <div><label>Triple Bogeys+</label>
+          <input type="number" inputmode="numeric" placeholder="0" value="${s.triples??''}"
+            onchange="setScore(${p.id},'triples',this.value)"></div>
+      </div>
+    </div>`;
+  });
+
+  h += `<button class="btn btn-gold" onclick="settleBets()">
+    ⚡ Settle All Bets (${pendingCount} pending)
+  </button>`;
+
+  h += `<button class="btn btn-blue" onclick="shareScores()" style="margin-top:10px;">
+    🔗 Share Scores Link
+  </button>`;
+
+  h += `<button class="btn btn-outline" onclick="resetScores()" style="margin-top:10px;">
+    Reset Scores
+  </button>`;
+
+  document.getElementById('scores-content').innerHTML = h;
+}
+
+function setScore(pid, field, val) {
+  if (!S.scores[pid]) S.scores[pid] = {};
+  S.scores[pid][field] = parseInt(val)||0;
+  save();
+}
+
+function shareScores() {
+  try {
+    const encoded = btoa(JSON.stringify(S.scores));
+    const url = `${location.origin}${location.pathname}?scores=${encoded}`;
+    if (navigator.share) {
+      navigator.share({title:'Golf Scores', text:'Tap to load scores and settle bets', url});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      toast('Score link copied!','info');
+    } else {
+      prompt('Copy this link:', url);
+    }
+  } catch(e) { toast('Could not share','info'); }
+}
+
+function resetScores() {
+  if (!confirm('Reset all scores and un-settle bets?')) return;
+  // Refund any winnings from settled bets before resetting
+  S.bets.forEach(b => {
+    if (b.settled && b.result==='win') S.balance -= b.payout;
+    b.settled=false; b.result=null;
+  });
+  S.scores = {};
+  save();
+  renderScores(); updateBalanceDisplays();
+  toast('Scores reset','info');
+}
+
+function settleBets() {
+  let settledN=0, wonN=0, lostN=0;
+  S.bets.forEach(b => {
+    if (b.settled) return;
+    if (b.isParlay) {
+      const allWin = b.legs.every(l => checkLeg(l));
+      if (allWin===null) return;
+      b.settled=true; settledN++;
+      if (allWin) { b.result='win'; S.balance+=b.payout; wonN++; }
+      else { b.result='loss'; lostN++; }
+    } else {
+      const res = checkLeg(b);
+      if (res===null) return;
+      b.settled=true; settledN++;
+      if (res) { b.result='win'; S.balance+=b.payout; wonN++; }
+      else { b.result='loss'; lostN++; }
+    }
+  });
+  save();
+  if (!settledN) { toast('No bets could be settled — check scores','info'); return; }
+  toast(`${settledN} settled · ${wonN}W ${lostN}L`,'win');
+  renderScores(); updateBalanceDisplays();
+}
+
+function checkLeg(leg) {
+  const type    = leg.type;
+  const pid1    = leg.playerId;
+  const pid2    = leg.player2Id;
+  const thePick = leg.pick;
+  const s1      = S.scores[pid1];
+  const s2      = pid2 ? S.scores[pid2] : null;
+
+  switch(type) {
+    case 'ou': {
+      if (!s1 || s1.total == null) return null;
+      // Use stored customLine if present (handles adjusted bets correctly)
+      const p    = S.players.find(x=>x.id===pid1);
+      const line = leg.customLine !== undefined ? leg.customLine : ouLine(p);
+      if (thePick==='over')  return s1.total > line;
+      if (thePick==='under') return s1.total < line;
+      break;
+    }
+    case 'birdies': { if (!s1||s1.total==null) return null; return (s1.birdies||0) >= thePick; }
+    case 'bogeys':  { if (!s1||s1.total==null) return null; return (s1.bogeys||0)  >= thePick; }
+    case 'triples': { if (!s1||s1.total==null) return null; return (s1.triples||0) >= thePick; }
+    case 'drop': {
+      // All 5 scores must be entered to settle
+      const allScores = S.players.map(p => S.scores[p.id]?.total ?? null);
+      if (allScores.some(t => t === null)) return null;
+      const worst = Math.max(...allScores);
+      return S.scores[pid1]?.total === worst;
+    }
+    case 'h2h': {
+      if (!s1||s1.total==null||!s2||s2.total==null) return null;
+      if (thePick==='p1') return s1.total < s2.total;
+      if (thePick==='p2') return s2.total < s1.total;
+      break;
+    }
+    case 'h2hhcp': {
+      if (!s1||s1.total==null||!s2||s2.total==null) return null;
+      const pp1  = S.players.find(x=>x.id===pid1);
+      const pp2  = S.players.find(x=>x.id===pid2);
+      const adj1 = s1.total - pp1.handicap;
+      const adj2 = s2.total - pp2.handicap;
+      if (thePick==='p1') return adj1 < adj2;
+      if (thePick==='p2') return adj2 < adj1;
+      break;
+    }
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════
+// PLAYERS PAGE
+// ═══════════════════════════════════════════════════════════
+function renderPlayers() {
+  let h = `<div class="card">
+    <label>Tournament Name</label>
+    <input type="text" value="${S.tournament}" onchange="setTourney(this.value)"
+      placeholder="e.g. Club Championship 2026" style="margin-bottom:0;">
+  </div>`;
+
+  h += `<div class="card">
+    <div class="section-lbl">Players</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Tap the avatar to cycle through emojis.</p>`;
+
+  S.players.forEach((p,i) => {
+    h += `<div class="player-row">
+      <div class="avatar ${tierCls(p.handicap)}" onclick="cycleAvatar(${i})">${p.avatar}</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+        <input type="text" value="${p.name}" onchange="updateP(${i},'name',this.value)"
+          placeholder="Player name" style="padding:7px 11px;font-size:14px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <input type="number" value="${p.handicap}" onchange="updateP(${i},'handicap',this.value)"
+            placeholder="HCP" style="width:68px;padding:7px 10px;font-size:13px;" title="Handicap">
+          <input type="number" step="0.5" value="${p.ouLine ?? (PAR+p.handicap+0.5)}"
+            onchange="updateP(${i},'ouLine',this.value)"
+            style="width:68px;padding:7px 10px;font-size:13px;" title="O/U Line">
+          <span class="${badgeCls(p.handicap)}">${tierLabel(p.handicap)}</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:-2px;">HCP &nbsp;·&nbsp; O/U Line</div>
+      </div>
+    </div>`;
+  });
+
+  h += `</div>`;
+
+  // Setup share button
+  h += `<button class="btn btn-blue" onclick="shareSetup()" style="margin-bottom:10px;">
+    🔗 Share Setup Link
+  </button>`;
+
+  // Odds reference
+  h += `<div class="card">
+    <div class="section-lbl">Birdie Odds Reference</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Odds for N or more birdies per tier</div>`;
+
+  const tiers2 = [
+    {label:'Elite (HCP 0–5)',cls:'b-elite',hcp:3},
+    {label:'Mid (HCP 6–12)',cls:'b-good',hcp:9},
+    {label:'High HCP (13–20)',cls:'b-avg',hcp:16},
+    {label:'Casual (HCP 21+)',cls:'b-high',hcp:25},
+  ];
+  tiers2.forEach(t => {
+    const odds = birdieOdds({handicap:t.hcp});
+    h += `<div style="margin-bottom:10px;">
+      <span class="badge ${t.cls}" style="margin-bottom:5px;">${t.label}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:5px;">`;
+    for(let i=0;i<5;i++) {
+      h += `<span style="font-size:11px;">${i+1}+: <span class="odds ${oddsCls(odds[i])}">${fmtOdds(odds[i])}</span></span>`;
+    }
+    h += `</div></div>`;
+  });
+  h += `</div>`;
+
+  // ── You are section
+  const bettorName = S.bettorName || 'Not set';
+  h += `<div class="card" style="margin-top:4px;">
+    <div class="section-lbl">Your Account</div>
+    <div class="stat-row" style="margin-bottom:8px;">
+      <span class="stat-lbl">Betting as</span>
+      <span class="stat-val">${bettorName}</span>
+    </div>
+    <button class="btn btn-outline btn-sm" style="width:auto;" onclick="S.bettorName=null;save();showNamePicker();">Switch Account</button>
+  </div>`;
+
+  // ── SheetDB setup
+  const sheetOk = !!S.sheetdbUrl;
+  h += `<div class="card">
+    <div class="section-lbl">Google Sheets Integration ${sheetOk?'✅':''}</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">
+      All placed bets get logged to a shared Google Sheet so everyone can be verified.<br><br>
+      <strong style="color:var(--text);">Setup (one time, takes 2 min):</strong><br>
+      1. Go to <strong>sheets.google.com</strong> → New sheet<br>
+      2. In row 1 add these headers exactly:<br>
+      <span style="font-family:monospace;font-size:11px;color:var(--gold);">id · timestamp · bettor · label · type · odds · amount · payout · settled · result</span><br>
+      3. Go to <strong>sheetdb.io</strong> → Sign in with Google → Create API → select your sheet<br>
+      4. Copy the API URL (looks like <span style="font-family:monospace;font-size:11px;">https://sheetdb.io/api/v1/abc123</span>)<br>
+      5. Paste it below and tap Save
+    </p>
+    <label>SheetDB API URL</label>
+    <input type="text" id="sheetdb-input" placeholder="https://sheetdb.io/api/v1/…"
+      value="${S.sheetdbUrl}" style="margin-bottom:10px;font-size:14px;">
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-gold btn-sm" style="flex:2;" onclick="saveSheetUrl()">Save URL</button>
+      ${sheetOk ? `<button class="btn btn-outline btn-sm" style="flex:1;" onclick="testSheet()">Test</button>` : ''}
+    </div>
+  </div>`;
+
+  h += `<button class="btn btn-outline" onclick="resetBalance()" style="margin-bottom:10px;">
+    🔄 Reset Balance to $1,000
+  </button>`;
+  h += `<button class="btn btn-danger" onclick="resetAll()">
+    ⚠️ Reset Everything
+  </button>`;
+
+  document.getElementById('players-content').innerHTML = h;
+}
+
+function saveSheetUrl() {
+  const val = document.getElementById('sheetdb-input')?.value?.trim();
+  if (!val || !val.startsWith('http')) { toast('Paste a valid SheetDB URL','info'); return; }
+  S.sheetdbUrl = val;
+  save();
+  toast('SheetDB URL saved! ✅','win');
+  renderPlayers();
+}
+
+async function testSheet() {
+  toast('Testing connection…','info');
+  try {
+    const res = await fetch(S.sheetdbUrl);
+    if (res.ok) { toast('Connected! ✅ Sheet is working.','win'); }
+    else { toast('Got an error — check the URL','info'); }
+  } catch(e) { toast('Could not connect','info'); }
+}
+
+function setTourney(val) { S.tournament=val; save(); updateBalanceDisplays(); }
+
+function cycleAvatar(i) {
+  const cur = AVATARS.indexOf(S.players[i].avatar);
+  S.players[i].avatar = AVATARS[(cur+1)%AVATARS.length];
+  save(); renderPlayers();
+}
+
+function updateP(i, field, val) {
+  if (field==='handicap') S.players[i].handicap = Math.max(0, parseInt(val)||0);
+  else if (field==='ouLine') S.players[i].ouLine = parseFloat(val)||0;
+  else S.players[i][field] = val;
+  save();
+  renderPlayers();
+}
+
+function shareSetup() {
+  try {
+    const data = {players:S.players, tournament:S.tournament};
+    const encoded = btoa(JSON.stringify(data));
+    const url = `${location.origin}${location.pathname}?setup=${encoded}`;
+    if (navigator.share) {
+      navigator.share({title:'Golf Bet Setup',text:'Open to configure your Golf Bets app',url});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      toast('Setup link copied!','info');
+    } else {
+      prompt('Copy this link:',url);
+    }
+  } catch(e) { toast('Could not share','info'); }
+}
+
+function resetBalance() { S.balance=1000; save(); updateBalanceDisplays(); toast('Balance reset','info'); }
+
+function resetAll() {
+  if (!confirm('Reset everything — bets, scores, and balance?')) return;
+  S.balance=1000; S.bets=[]; S.parlaySlip=[]; S.scores={}; parlayAmt=''; betAmt='';
+  selP1=null; selP2=null; selPick=null;
+  save(); syncParlayDot(); renderPage(curPage); updateBalanceDisplays();
+  toast('Everything reset!','info');
+}
+
+// ═══════════════════════════════════════════════════════════
+// URL PARAM LOADING (score/setup sharing)
+// ═══════════════════════════════════════════════════════════
+function loadFromURL() {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.has('scores')) {
+      const scores = JSON.parse(atob(params.get('scores')));
+      S.scores = scores;
+      save();
+      toast('Scores loaded from link!','info');
+      // Automatically go to scores page
+      setTimeout(() => go('scores'), 400);
+    }
+    if (params.has('setup')) {
+      const data = JSON.parse(atob(params.get('setup')));
+      if (data.players) S.players = data.players;
+      if (data.tournament) S.tournament = data.tournament;
+      save();
+      toast('Setup loaded from link!','info');
+      setTimeout(() => go('players'), 400);
+    }
+    // Remove params from URL without reload
+    if (params.has('scores') || params.has('setup')) {
+      history.replaceState(null,'',location.pathname);
+    }
+  } catch(e){}
+}
+
+// ═══════════════════════════════════════════════════════════
+// WHO ARE YOU — name picker shown on first load
+// ═══════════════════════════════════════════════════════════
+function showNamePicker() {
+  const list = document.getElementById('name-list');
+  list.innerHTML = S.players.map(p => `
+    <div class="name-row" onclick="setBettor('${p.name}')">
+      <div style="font-size:28px;width:44px;text-align:center;">${p.avatar}</div>
+      <div>
+        <div style="font-size:17px;font-weight:800;">${p.name}</div>
+        <div style="font-size:12px;color:var(--muted);">HCP ${p.handicap} · Proj. ${p.ouLine ?? (PAR+p.handicap+0.5)}</div>
+      </div>
+    </div>`).join('');
+  document.getElementById('name-modal').style.display = 'flex';
+}
+
+function setBettor(name) {
+  S.bettorName = name;
+  save();
+  document.getElementById('name-modal').style.display = 'none';
+  toast(`Hey ${name}! 🏌️ Good luck out there.`, 'info');
+  renderBet(); // refresh to show their name
+}
+
+// ═══════════════════════════════════════════════════════════
+// SHEETDB INTEGRATION — log bets to Google Sheets
+// ═══════════════════════════════════════════════════════════
+async function postBetToSheet(bet) {
+  if (!S.sheetdbUrl) return; // not configured — skip silently
+  try {
+    const row = {
+      id:        String(bet.id),
+      timestamp: new Date().toISOString(),
+      bettor:    S.bettorName || 'Unknown',
+      label:     bet.label,
+      type:      bet.type,
+      odds:      fmtOdds(bet.odds),
+      amount:    String(bet.amount),
+      payout:    String(bet.payout.toFixed(2)),
+      settled:   'false',
+      result:    '',
+    };
+    await fetch(S.sheetdbUrl, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({data:[row]}),
+    });
+  } catch(e) {
+    // Bet already saved locally — sheet failure is non-blocking
+  }
+}
+
+async function loadAllBetsFromSheet() {
+  if (!S.sheetdbUrl) return null;
+  try {
+    const res = await fetch(S.sheetdbUrl);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch(e) { return null; }
+}
+
+// Called from My Bets page "All Bets" button
+async function showAllBets() {
+  const btn = document.getElementById('all-bets-btn');
+  if (btn) btn.textContent = 'Loading…';
+  const rows = await loadAllBetsFromSheet();
+  if (!rows) {
+    toast('Could not load sheet — check URL in Players tab','info');
+    if (btn) btn.textContent = '📊 All Bets';
+    return;
+  }
+  // Group by bettor
+  const grouped = {};
+  rows.forEach(r => {
+    if (!grouped[r.bettor]) grouped[r.bettor] = [];
+    grouped[r.bettor].push(r);
+  });
+  let h = `<div style="margin-top:12px;">`;
+  if (!Object.keys(grouped).length) {
+    h += `<div class="empty"><div class="empty-icon">📭</div><div class="empty-txt">No bets in the sheet yet.</div></div>`;
+  } else {
+    Object.entries(grouped).forEach(([name, bets]) => {
+      const total = bets.reduce((s,b) => s+parseFloat(b.amount||0), 0);
+      h += `<div class="card" style="margin-bottom:12px;">
+        <div style="font-size:15px;font-weight:800;margin-bottom:10px;">${name} · ${bets.length} bet${bets.length>1?'s':''} · $${total.toFixed(0)} total</div>`;
+      bets.forEach(b => {
+        const settled = b.settled==='true';
+        const won = b.result==='win';
+        const icon = settled ? (won?'✅':'❌') : '⏳';
+        h += `<div class="slip-item">
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:600;">${icon} ${b.label}</div>
+            <div style="font-size:11px;color:var(--muted);">${b.timestamp?.slice(0,16).replace('T',' ')} · <span class="odds ${b.odds?.startsWith('+')?'pos':'neg'}">${b.odds}</span> · $${b.amount}</div>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:${settled?(won?'var(--green)':'#fca5a5'):'var(--muted)'}">
+            ${settled?(won?`+$${(parseFloat(b.payout)-parseFloat(b.amount)).toFixed(2)}`:`-$${b.amount}`):`+$${(parseFloat(b.payout)-parseFloat(b.amount)).toFixed(2)}?`}
+          </div>
+        </div>`;
+      });
+      h += `</div>`;
+    });
+  }
+  h += `</div>`;
+  const container = document.getElementById('all-bets-container');
+  if (container) container.innerHTML = h;
+  if (btn) btn.textContent = '🔄 Refresh';
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+loadState();
+loadFromURL();
+renderBet();
+updateBalanceDisplays();
+syncParlayDot();
+// Show name picker if this person hasn't identified themselves yet
+if (!S.bettorName) setTimeout(showNamePicker, 300);
+</script>
+</body>
+</html>
